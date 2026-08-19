@@ -372,9 +372,15 @@ SYN_CHECKPOINT_DIR ?= $(SYN_FREQ_BUILD_DIR)/checkpoints
 # The profile controls RT-Thread, monitor, and sensor code. CoreMark sources
 # retain their separate RTTHREAD_COREMARK_CORE_CFLAGS optimization setting.
 SYN_MSH_PROFILE ?= O2
-SYN_MSH_IMAGE_DIR ?= $(BUILD_DIR)/app/rtthread-coremark/$(SYN_MSH_PROFILE)
-SYN_MSH_ITCM ?= $(SYN_MSH_IMAGE_DIR)/rtthread_coremark.itcm
-SYN_MSH_DTCM ?= $(SYN_MSH_IMAGE_DIR)/rtthread_coremark.dtcm
+SYN_MSH_OPT ?= $(if $(filter Os,$(SYN_MSH_PROFILE)),-Os,$(if $(filter O3,$(SYN_MSH_PROFILE)),-O3,-O2))
+SYN_MSH_ITERATIONS ?= 18000
+SYN_MSH_OUTPUT_BASENAME ?= rtthread_coremark_jyd
+SYN_MSH_IMAGE_DIR ?= $(BUILD_DIR)/app/rtthread-coremark-jyd/$(SYN_MSH_PROFILE)/$(SYN_PLL_FREQ_TAG)
+SYN_MSH_ITCM ?= $(SYN_MSH_IMAGE_DIR)/$(SYN_MSH_OUTPUT_BASENAME).itcm
+SYN_MSH_DTCM ?= $(SYN_MSH_IMAGE_DIR)/$(SYN_MSH_OUTPUT_BASENAME).dtcm
+# Set this to an empty value when SYN_MSH_ITCM/SYN_MSH_DTCM already name
+# externally built images that must only be staged.
+SYN_MSH_BUILD_TARGET ?= syn-coremark-jyd-build
 SYN_STAGED_ITCM_MEM ?= $(SYN_STAGE_MEMORY_DIR)/itcm.mem
 SYN_STAGED_DTCM_MEM ?= $(SYN_STAGE_MEMORY_DIR)/dtcm.mem
 SYN_STAGED_ITCM_COE ?= $(SYN_STAGE_MEMORY_DIR)/itcm.coe
@@ -452,7 +458,7 @@ endif
 .PHONY: all comp sim clean wave resim test_all rvtest rvtest_wave rvtest_clean run_all_tests regression regression_all regression_status regression_stop regression_clean regression_sort regression_sort_opt regression_suite_coverage_merge regression_coverage_report init install-bender get_spike download_and_extract_spike check_spike_prebuilt_abi build_spike_from_source check_deps spike spike_wave_to_csv sim_compare commit_check commit_spike_csv commit_hw_trace commit_hw_csv commit_compare rv_test_comp_genmem ppa_rvtest_report ppa_perf_report coe_simple coe_smoke coe_smoke_led coe_isa_probes coverage_all coverage_all_run coverage_quick coverage_closure coverage_closure_merge coverage_clean coverage_report bus_irq_test bus_irq_coverage sw_boundary_test sw_coverage sw_coverage_clean sw_run_mode sw_coverage_report driver_sim_test
 .PHONY: coremark coremark_sim coremark_run coremark_result coremark-rebuild coremark-clean coremark-clean-all coremark-clean-elf coremark-clean-bin coremark-clean-dump coremark-clean-mem coremark-clean-map coremark_swopt_show coremark_opt_all coremark_opt_build_all coremark_opt_sim_all coremark_opt_report coremark_opt_clean $(COREMARK_OPT_BUILD_TARGETS) $(COREMARK_OPT_SIM_TARGETS) sort_app sort_all sort_sim_all sort_report sort_app_sim sort_app-rebuild sort_app-clean sort_opt_all sort_opt_build_all sort_opt_sim_all sort_opt_report sort_opt_clean $(SORT_OPT_BUILD_TARGETS) $(SORT_OPT_SIM_TARGETS) boundary_app boundary_all boundary_sim_all boundary_report boundary_app-rebuild boundary_app-clean boundary_opt_all boundary_opt_build_all boundary_opt_sim_all boundary_opt_report boundary_opt_clean $(BOUNDARY_OPT_BUILD_TARGETS) $(BOUNDARY_OPT_SIM_TARGETS) coe_m3_force coe_loop2_gen coe_loop5 coe_loop5_gen coe_loop_lina coe_loop_lina_gen loop_lina coe_MFlina coe_MFlina_gen coe_mflina coe_mflina_gen rtthread rtthread-build rtthread-clean rtthread-5.2.2 rtthread-5.2.2-clean contest-coremark rtthread-coremark rtthread-coremark-build rtthread-coremark-build-all rtthread-coremark-sim rtthread-coremark-sim-all rtthread-coremark-report rtthread-coremark-compare rtthread-coremark-clean rtthread-uart16-smoke rtthread-uart16-smoke-build rtthread-uart16-smoke-model rtthread-utest rtthread-utest-build rtthread-utest-sim rtthread-utest-report rtthread-utest-clean $(RTTHREAD_COREMARK_PROFILE_BUILD_TARGETS) $(RTTHREAD_COREMARK_PROFILE_SIM_TARGETS)
 .PHONY: riscv_dv_venv riscv_dv_model riscv_dv_prepare riscv_dv_run riscv_dv_random riscv_dv_random_status riscv_dv_regression riscv_dv_count riscv_dv_repro riscv_dv_estimate riscv_dv_stop riscv_dv_coverage_report riscv_dv_cleanup riscv_dv_distclean
-.PHONY: syn synf syn225 syn240 syn250 syn260 syn270 syn275 syn280 syn290 syn290625 syn300 syn-board synf-board syn-extreme syn-reports syn-dedup syn-lowmem-synth syn-lowmem-impl syn-venv syn-prep syn-stage-xpr syn-stage-memory syn-reuse-stage-check syn-vivado syn-analyze syn-clean
+.PHONY: syn synf syn225 syn240 syn250 syn260 syn270 syn275 syn280 syn290 syn290625 syn300 syn-board synf-board syn-extreme syn-reports syn-dedup syn-lowmem-synth syn-lowmem-impl syn-venv syn-prep syn-stage-xpr syn-stage-memory syn-coremark-jyd-build syn-reuse-stage-check syn-vivado syn-analyze syn-clean
 .PHONY: updatemem rtthread-updatemem rtthread-5.2.2-updatemem updatemem-apply contest-updatemem
 .PHONY: rtl-quickcheck rtl-strict rtl-xml rtl-structure-report rtl-structure rtl-vivado-compare rtl-vivado-cross-validate rtl-vivado-archive verilator-strict verilator-xml slang-ast
 .PHONY: yosys-slang yosys-slang-gate yosys-slang-baseline yosys-slang-quick vivado-ooc vivado-ooc-synth vivado-ooc-issue
@@ -1186,8 +1192,17 @@ syn-stage-xpr:
 	cp "$(SYN_CONSTR_DIR)/digital_twin.xdc" "$(SYN_PREPROJECT_CONSTR_DIR)/digital_twin.xdc"
 	cp "$(SYN_CONSTR_DIR)/board_ag10_ah10.xdc" "$(SYN_PREPROJECT_CONSTR_DIR)/board_ag10_ah10.xdc"
 
-syn-stage-memory: RTTHREAD_CPU_FREQ_HZ = $(SYN_PLL_FREQ_HZ)
-syn-stage-memory: syn-stage-xpr rtthread-coremark-build-$(SYN_MSH_PROFILE)
+syn-coremark-jyd-build:
+	@$(MAKE) --no-print-directory -C sw contest-coremark \
+		CONTEST_COREMARK_DIR="$(PROJECT_ROOT)/sw/coremark-jyd" \
+		CONTEST_RTTHREAD_OUTPUT_DIR="$(SYN_MSH_IMAGE_DIR)" \
+		CONTEST_RTTHREAD_OUTPUT_BASENAME="$(SYN_MSH_OUTPUT_BASENAME)" \
+		CONTEST_RTTHREAD_ITERATIONS="$(SYN_MSH_ITERATIONS)" \
+		RTTHREAD_CPU_FREQ_HZ="$(SYN_PLL_FREQ_HZ)" \
+		RTTHREAD_PROFILE="$(SYN_MSH_PROFILE)" \
+		RTTHREAD_OPT="$(SYN_MSH_OPT)"
+
+syn-stage-memory: syn-stage-xpr $(SYN_MSH_BUILD_TARGET)
 	@test -f "$(SYN_MSH_ITCM)" || { echo "Error: msh ITCM image not found: $(SYN_MSH_ITCM)"; exit 1; }
 	@test -f "$(SYN_MSH_DTCM)" || { echo "Error: msh DTCM image not found: $(SYN_MSH_DTCM)"; exit 1; }
 	@mkdir -p "$(SYN_PREPROJECT_MEMORY_DIR)"
@@ -1197,8 +1212,8 @@ syn-stage-memory: syn-stage-xpr rtthread-coremark-build-$(SYN_MSH_PROFILE)
 	$(PYTHON) "$(SYN_DIR)/prepare_memory_init.py" \
 		--input "$(SYN_MSH_DTCM)" --width $(SYN_DTCM_WIDTH) --depth $(SYN_DTCM_WORDS) \
 		--mem "$(SYN_PREPROJECT_DTCM_MEM)" --coe "$(SYN_PREPROJECT_DTCM_COE)"
-	@printf 'image=rtthread_coremark\nprofile=%s\ncpu_freq_hz=%s\nitcm_width=%s\ndtcm_width=%s\nitcm_words=%s\ndtcm_words=%s\n' \
-		"$(SYN_MSH_PROFILE)" "$(RTTHREAD_CPU_FREQ_HZ)" "$(SYN_ITCM_WIDTH)" "$(SYN_DTCM_WIDTH)" "$(SYN_ITCM_WORDS)" "$(SYN_DTCM_WORDS)" \
+	@printf 'image=coremark-jyd\nprofile=%s\niterations=%s\ncpu_freq_hz=%s\nitcm_width=%s\ndtcm_width=%s\nitcm_words=%s\ndtcm_words=%s\n' \
+		"$(SYN_MSH_PROFILE)" "$(SYN_MSH_ITERATIONS)" "$(SYN_PLL_FREQ_HZ)" "$(SYN_ITCM_WIDTH)" "$(SYN_DTCM_WIDTH)" "$(SYN_ITCM_WORDS)" "$(SYN_DTCM_WORDS)" \
 		> "$(SYN_PREPROJECT_MEMORY_DIR)/manifest.txt"
 
 ifeq ($(SYN_REUSE_STAGE),1)

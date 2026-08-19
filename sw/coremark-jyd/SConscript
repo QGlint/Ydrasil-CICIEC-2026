@@ -1,0 +1,96 @@
+import os
+
+from building import *
+
+
+app_root = GetCurrentDir()
+sw_root = os.path.abspath(os.path.join(app_root, '..'))
+driver_root = os.path.join(sw_root, 'app', 'driver')
+sensor_root = os.path.join(sw_root, 'app', 'sensor')
+board_root = os.path.join(sw_root, 'bsp', 'rtthread', 'board')
+build_root = os.path.abspath(os.getenv('RTT_BUILD_DIR', 'build'))
+
+coremark_variant = os.path.join(build_root, 'app-sources', 'coremark-jyd')
+driver_variant = os.path.join(build_root, 'app-sources', 'driver')
+sensor_variant = os.path.join(build_root, 'app-sources', 'sensor')
+VariantDir(coremark_variant, app_root, duplicate=0)
+VariantDir(driver_variant, driver_root, duplicate=0)
+VariantDir(sensor_variant, sensor_root, duplicate=0)
+
+algorithm_sources = [
+    os.path.join(coremark_variant, name + '.c')
+    for name in ('core_list_join', 'core_matrix', 'core_state', 'core_util')
+]
+core_main_source = os.path.join(coremark_variant, 'core_main.c')
+port_source = os.path.join(coremark_variant, 'core_portme.c')
+driver_sources = [
+    os.path.join(driver_variant, name + '.c')
+    for name in ('monitor_bus', 'atk_ms601m', 'font_small', 'ssd1306')
+]
+sensor_sources = [os.path.join(sensor_variant, 'sensor.c')]
+
+profile = os.getenv('RTT_APP_PROFILE', 'O2-best')
+iterations = int(os.getenv('RTT_APP_ITERATIONS', '18000'))
+has_float = int(os.getenv('RTT_COREMARK_HAS_FLOAT', '1'))
+display_startup = int(os.getenv('RTT_DISPLAY_STARTUP', '1'))
+if iterations <= 0:
+    raise ValueError('RTT_APP_ITERATIONS must be positive')
+if has_float not in (0, 1):
+    raise ValueError('RTT_COREMARK_HAS_FLOAT must be 0 or 1')
+if display_startup not in (0, 1):
+    raise ValueError('RTT_DISPLAY_STARTUP must be 0 or 1')
+
+defines = [
+    ('ITERATIONS', iterations),
+    ('PERFORMANCE_RUN', 1),
+    ('HAS_FLOAT', has_float),
+    ('YDRASIL_DISPLAY_STARTUP', display_startup),
+    ('MAIN_HAS_NOARGC', 1),
+    ('MAIN_HAS_NORETURN', 0),
+    ('FLAGS_STR', '\\"RT-Thread-JYD-' + profile + '-best\\"'),
+]
+
+common_group = dict(
+    depend=[''],
+    LOCAL_CPPPATH=[app_root, driver_root, sensor_root, board_root],
+    LOCAL_CPPDEFINES=defines,
+)
+
+core_cflags = os.getenv('RTT_COREMARK_CORE_CFLAGS', '').strip()
+if core_cflags:
+    core_cflags = ' ' + core_cflags
+
+algorithm_group = DefineGroup(
+    'RT-Thread App: JYD CoreMark algorithms',
+    algorithm_sources,
+    LOCAL_CFLAGS=core_cflags,
+    **common_group
+)
+entry_group = DefineGroup(
+    'RT-Thread App: JYD CoreMark entry',
+    [core_main_source],
+    LOCAL_CFLAGS=core_cflags,
+    depend=[''],
+    LOCAL_CPPPATH=[app_root],
+    LOCAL_CPPDEFINES=defines + [('main', 'coremark_main')],
+)
+port_group = DefineGroup(
+    'RT-Thread App: JYD CoreMark port',
+    [port_source],
+    **common_group
+)
+driver_group = DefineGroup(
+    'RT-Thread App: Monitor drivers',
+    driver_sources,
+    depend=[''],
+    LOCAL_CPPPATH=[driver_root, board_root],
+)
+sensor_group = DefineGroup(
+    'RT-Thread App: Sensor monitor',
+    sensor_sources,
+    depend=[''],
+    LOCAL_CPPPATH=[driver_root, sensor_root],
+)
+
+group = [algorithm_group, entry_group, port_group, driver_group, sensor_group]
+Return('group')

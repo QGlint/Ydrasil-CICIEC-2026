@@ -183,7 +183,10 @@ override RTTHREAD_UTEST_OUTPUT_ROOT := $(call rtthread_abs,$(RTTHREAD_UTEST_OUTP
 override RTTHREAD_UTEST_LINKER := $(call rtthread_abs,$(RTTHREAD_UTEST_LINKER))
 RTTHREAD_522_OUTPUT_DIR ?= $(PROJECT_ROOT)/build/app/rtthread-5.2.2
 CONTEST_COREMARK_DIR ?= $(PROJECT_ROOT)/sw/coremark-jyd
+CONTEST_RTTHREAD_APP ?= ../coremark-jyd
 CONTEST_RTTHREAD_OUTPUT_DIR ?= $(PROJECT_ROOT)/build/app/rtthread-contest
+CONTEST_RTTHREAD_OUTPUT_BASENAME ?= rtthread_contest
+CONTEST_RTTHREAD_ITERATIONS ?= 18000
 CONTEST_COREMARK_FILES := core_list_join.c core_main.c core_matrix.c core_state.c core_util.c coremark.h
 COREMARK_C_SRCS := \
 	$(COREMARK_DIR)/core_list_join.c \
@@ -550,11 +553,13 @@ rtthread-contest:
 		> "$(CONTEST_RTTHREAD_OUTPUT_DIR)/coremark.sha256.before"; \
 	$(MAKE) --no-print-directory rtthread \
 		RTTHREAD_VERSION=3.1.5 \
-		RTTHREAD_ITERATIONS=15000 \
+		RTTHREAD_APP="$(CONTEST_RTTHREAD_APP)" \
+		RTTHREAD_ITERATIONS="$(CONTEST_RTTHREAD_ITERATIONS)" \
+		RTTHREAD_CPU_FREQ_HZ="$(RTTHREAD_CPU_FREQ_HZ)" \
 		RTTHREAD_COREMARK_SOURCE_DIR="$$src" \
 		RTTHREAD_OUTPUT_DIR="$(CONTEST_RTTHREAD_OUTPUT_DIR)" \
 		RTTHREAD_BUILD_DIR="$(CONTEST_RTTHREAD_OUTPUT_DIR)/objects" \
-		RTTHREAD_OUTPUT_BASENAME=rtthread_contest; \
+		RTTHREAD_OUTPUT_BASENAME="$(CONTEST_RTTHREAD_OUTPUT_BASENAME)"; \
 	(cd "$$src" && sha256sum $(CONTEST_COREMARK_FILES)) \
 		> "$(CONTEST_RTTHREAD_OUTPUT_DIR)/coremark.sha256.after"; \
 	cmp "$(CONTEST_RTTHREAD_OUTPUT_DIR)/coremark.sha256.before" \
