@@ -22,3 +22,6 @@ ref/
 *.itcm
 *.dtcm
 *.o
+
+*.zip
+/project/
